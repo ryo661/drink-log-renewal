@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="飲酒ログ">
+  <meta name="theme-color" content="#080c10">
+  <title>飲酒ログ</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+JP:wght@400;700;900&display=swap');
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+    :root{
+      --bg:#080c10;--bg2:#0d1218;
+      --surface:rgba(255,255,255,0.05);--border:rgba(255,255,255,0.09);
+      --text:#e8e4dc;--muted:#7a7260;--dim:#3a3630;
+      --gold:#e8b84b;--red:#e07060;--green:#58c878;--blue:#60a8d8;
+      --mono:'Share Tech Mono',monospace;--sans:'Noto Sans JP','Hiragino Sans',sans-serif;
+    }
+    html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;}
+    #app{height:100vh;height:100dvh;overflow:hidden;position:relative;}
+    .screen{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;transition:opacity 0.2s,transform 0.2s;background:var(--bg);}
+    .screen.hidden{opacity:0;pointer-events:none;transform:translateY(10px);}
+
+    /* HEADER */
+    .hbar{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20;background:rgba(8,12,16,0.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
+    .hbar h2{font-size:17px;font-weight:900;color:var(--text);flex:1;}
+    .back-btn{background:var(--surface);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:6px 13px;cursor:pointer;font-size:13px;font-family:var(--sans);}
+    .back-btn:active{opacity:0.6;}
+
+    /* CLOCK */
+    .clock-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(232,184,75,0.06);border-bottom:1px solid rgba(232,184,75,0.12);}
+    .clock-time{font-family:var(--mono);font-size:22px;color:var(--gold);letter-spacing:2px;}
+    .clock-right{text-align:right;}
+    .clock-date{font-size:11px;color:var(--muted);}
+    .clock-reset-info{font-size:10px;color:var(--dim);margin-top:2px;}
+
+    /* TOP */
+    #screen-top{display:flex;flex-direction:column;}
+    .top-hero{text-align:center;padding:28px 24px 20px;}
+    .top-hero .app-icon{font-size:44px;margin-bottom:8px;display:block;}
+    .top-hero h1{font-size:24px;font-weight:900;letter-spacing:3px;}
+    .top-hero p{color:var(--muted);font-size:12px;margin-top:6px;}
+    .top-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px;max-width:440px;margin:0 auto;width:100%;}
+    .top-btn{padding:22px 12px;border-radius:18px;border:1.5px solid var(--border);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform 0.12s;-webkit-user-select:none;user-select:none;}
+    .top-btn:active{transform:scale(0.95);}
+    .top-btn.home{background:linear-gradient(135deg,rgba(80,130,255,0.12),rgba(50,80,180,0.06));}
+    .top-btn.out{background:linear-gradient(135deg,rgba(255,150,50,0.12),rgba(180,90,30,0.06));}
+    .top-btn .tb-emoji{font-size:32px;}
+    .top-btn .tb-label{font-weight:700;font-size:16px;color:var(--text);}
+    .top-btn .tb-badge{font-size:11px;color:var(--gold);background:rgba(232,184,75,0.1);padding:2px 10px;border-radius:20px;}
+    .top-nav{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 16px 0;max-width:440px;margin:0 auto;width:100%;}
+    .nav-btn{padding:13px 12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted);font-family:var(--sans);}
+    .nav-btn:active{opacity:0.7;}
+    .top-total{margin:14px 16px 0;padding:14px 20px;border-radius:14px;background:var(--surface);border:1px solid var(--border);max-width:440px;}
+    .top-total .tl{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-bottom:6px;}
+    .top-total .tv{font-size:19px;font-weight:700;color:var(--gold);font-family:var(--mono);}
+    .safe-pad{height:30px;}
+
+    /* DRINK CARDS */
+    .detail-body{padding:14px 16px 40px;display:flex;flex-direction:column;gap:10px;max-width:500px;margin:0 auto;width:100%;}
+    .drink-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+    .card-top{display:flex;align-items:center;gap:10px;}
+    .d-emoji{font-size:26px;flex-shrink:0;}
+    .d-name{font-weight:700;font-size:14px;color:var(--text);}
+    .d-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+    .card-bottom{display:flex;align-items:center;justify-content:space-between;}
+    .counter{display:flex;align-items:center;gap:12px;}
+    .cnt-btn{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--border);font-size:22px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:var(--sans);transition:transform 0.1s;-webkit-user-select:none;user-select:none;}
+    .cnt-btn:active{transform:scale(0.86);}
+    .cnt-btn.minus{background:rgba(224,112,96,0.15);color:var(--red);}
+    .cnt-btn.minus:disabled{background:rgba(255,255,255,0.02);color:var(--dim);cursor:default;}
+    .cnt-btn.plus{background:rgba(88,200,120,0.15);color:var(--green);}
+    .cnt-num{font-family:var(--mono);font-size:32px;font-weight:700;min-width:38px;text-align:center;transition:color 0.2s;}
+    .cnt-num.active{color:var(--gold);}
+    .cnt-num.zero{color:var(--dim);}
+    .card-stats{text-align:right;font-size:12px;line-height:1.8;opacity:0;transition:opacity 0.2s;}
+    .card-stats.show{opacity:1;}
+    .card-stats .alc{color:var(--gold);}
+    .card-stats .cal{color:var(--red);}
+
+    /* SUMMARY */
+    .summary{border-radius:14px;padding:14px 18px;margin-top:2px;border:1px solid var(--border);background:var(--surface);transition:background 0.3s,border-color 0.3s;}
+    .summary.has-data{background:linear-gradient(135deg,rgba(232,184,75,0.1),rgba(224,112,96,0.07));border-color:rgba(232,184,75,0.22);}
+    .sum-label{font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:10px;}
+    .sum-values{display:flex;gap:18px;flex-wrap:wrap;}
+    .sum-item .sv{font-family:var(--mono);font-size:24px;font-weight:700;}
+    .sum-item .su{font-size:11px;font-weight:400;margin-left:2px;}
+    .sum-item .sd{font-size:11px;color:var(--muted);margin-top:1px;}
+    .sum-item.alc .sv{color:var(--gold);}
+    .sum-item.cal .sv{color:var(--red);}
+    .sum-item.cups .sv{color:var(--blue);}
+    .reset-btn{padding:11px;border-radius:12px;border:1px solid rgba(224,112,96,0.18);background:rgba(224,112,96,0.05);color:var(--red);cursor:pointer;font-size:13px;font-family:var(--sans);}
+    .reset-btn:active{background:rgba(224,112,96,0.12);}
+    .note{font-size:10px;color:var(--dim);text-align:center;line-height:1.7;}
+
+    /* HISTORY */
+    #screen-history{display:flex;flex-direction:column;}
+    .hist-body{padding:14px 16px 40px;display:flex;flex-direction:column;gap:14px;max-width:500px;margin:0 auto;width:100%;}
+    .cal-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;}
+    .cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+    .cal-nav-btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:5px 12px;cursor:pointer;font-size:13px;font-family:var(--sans);}
+    .cal-nav-btn:active{opacity:0.6;}
+    .cal-month{font-size:15px;font-weight:700;}
+    .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+    .cal-dow{font-size:10px;color:var(--muted);text-align:center;padding:4px 0;}
+    .cal-cell{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:12px;color:var(--muted);transition:background 0.15s;-webkit-user-select:none;user-select:none;}
+    .cal-cell.empty{cursor:default;}
+    .cal-cell.has-data{color:var(--text);}
+    .cal-cell.selected{background:rgba(232,184,75,0.2);color:var(--gold);font-weight:700;}
+    .cal-cell.today{border:1px solid rgba(232,184,75,0.4);}
+    .cal-cell:active:not(.empty){background:rgba(255,255,255,0.08);}
+    .cal-dot{width:4px;height:4px;border-radius:50%;margin-top:2px;}
+    .cal-dot.low{background:var(--green);}
+    .cal-dot.mid{background:var(--gold);}
+    .cal-dot.high{background:var(--red);}
+
+    /* DAY DETAIL */
+    .day-detail{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 18px;}
+    .day-detail-title{font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:10px;}
+    .day-detail-empty{font-size:13px;color:var(--dim);text-align:center;padding:16px 0;}
+
+    /* TIMELINE */
+    .timeline{display:flex;flex-direction:column;gap:0;}
+    .tl-item{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);}
+    .tl-item:last-child{border-bottom:none;}
+    .tl-time{font-family:var(--mono);font-size:13px;color:var(--blue);min-width:44px;padding-top:1px;}
+    .tl-content{flex:1;}
+    .tl-name{font-size:13px;color:var(--text);font-weight:700;}
+    .tl-stats{font-size:11px;color:var(--muted);margin-top:2px;}
+
+    .day-total-row{display:flex;gap:16px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+    .dtr .dtr-val{font-family:var(--mono);font-size:18px;font-weight:700;}
+    .dtr.alc .dtr-val{color:var(--gold);}
+    .dtr.cal .dtr-val{color:var(--red);}
+    .dtr .dtr-desc{font-size:10px;color:var(--muted);margin-top:1px;}
+
+    /* STATS */
+    #screen-stats{display:flex;flex-direction:column;}
+    .week-card{background:linear-gradient(135deg,rgba(232,184,75,0.1),rgba(96,168,216,0.07));border:1px solid rgba(232,184,75,0.2);border-radius:14px;padding:16px 18px;}
+    .week-title{font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:10px;}
+    .week-values{display:flex;gap:20px;flex-wrap:wrap;}
+    .wv .wv-val{font-family:var(--mono);font-size:22px;font-weight:700;}
+    .wv .wv-unit{font-size:11px;margin-left:2px;}
+    .wv .wv-desc{font-size:11px;color:var(--muted);margin-top:1px;}
+    .wv.alc .wv-val{color:var(--gold);}
+    .wv.cal .wv-val{color:var(--red);}
+    .bar-chart-title{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-bottom:8px;}
+    .bars{display:flex;align-items:flex-end;gap:4px;height:60px;}
+    .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;}
+    .bar{width:100%;border-radius:4px 4px 0 0;min-height:2px;}
+    .bar.low{background:var(--green);}
+    .bar.mid{background:var(--gold);}
+    .bar.high{background:var(--red);}
+    .bar.none{background:var(--surface);}
+    .bar-lbl{font-size:9px;color:var(--muted);}
+    .safe-top{padding-top:env(safe-area-inset-top,0px);}
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP -->
+  <div class="screen" id="screen-top">
+    <div class="clock-bar">
+      <span class="clock-time" id="clock-time">--:--:--</span>
+      <div class="clock-right">
+        <div class="clock-date" id="clock-date"></div>
+        <div class="clock-reset-info">5:00に自動リセット</div>
+      </div>
+    </div>
+    <div class="top-hero">
+      <span class="app-icon">🍶</span>
+      <h1>飲酒ログ</h1>
+      <p>今日はどこで飲んでいますか？</p>
+    </div>
+    <div class="top-buttons">
+      <button class="top-btn home" onclick="showScreen('home')">
+        <span class="tb-emoji">🏠</span>
+        <span class="tb-label">家飲み</span>
+        <span class="tb-badge" id="badge-home" style="display:none"></span>
+      </button>
+      <button class="top-btn out" onclick="showScreen('out')">
+        <span class="tb-emoji">🍻</span>
+        <span class="tb-label">外飲み</span>
+        <span class="tb-badge" id="badge-out" style="display:none"></span>
+      </button>
+    </div>
+    <div class="top-nav">
+      <button class="nav-btn" onclick="showScreen('history')">📅 履歴</button>
+      <button class="nav-btn" onclick="showScreen('stats')">📊 週間統計</button>
+    </div>
+    <div class="top-total" id="top-total" style="display:none">
+      <div class="tl">TODAY TOTAL</div>
+      <div class="tv" id="top-total-value"></div>
+    </div>
+    <div class="safe-pad"></div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen hidden" id="screen-home">
+    <div class="hbar safe-top">
+      <button class="back-btn" onclick="showScreen('top')">← 戻る</button>
+      <h2>🏠 家飲み</h2>
+    </div>
+    <div class="detail-body" id="body-home"></div>
+  </div>
+
+  <!-- OUT -->
+  <div class="screen hidden" id="screen-out">
+    <div class="hbar safe-top">
+      <button class="back-btn" onclick="showScreen('top')">← 戻る</button>
+      <h2>🍻 外飲み</h2>
+    </div>
+    <div class="detail-body" id="body-out"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="screen hidden" id="screen-history">
+    <div class="hbar safe-top">
+      <button class="back-btn" onclick="showScreen('top')">← 戻る</button>
+      <h2>📅 履歴</h2>
+    </div>
+    <div class="hist-body" id="hist-body"></div>
+  </div>
+
+  <!-- STATS -->
+  <div class="screen hidden" id="screen-stats">
+    <div class="hbar safe-top">
+      <button class="back-btn" onclick="showScreen('top')">← 戻る</button>
+      <h2>📊 週間統計</h2>
+    </div>
+    <div class="hist-body" id="stats-body"></div>
+  </div>
+
+</div>
+<script>
+// ===== DRINKS =====
+const DRINKS = {
+  home:[
+    {id:'beer500', label:'ビール 500ml',    emoji:'🍺', sub:'5% / 500ml',         alc:500*0.05*0.8, kcal:215},
+    {id:'beer350', label:'ビール 350ml',    emoji:'🍺', sub:'5% / 350ml',         alc:350*0.05*0.8, kcal:151},
+    {id:'whisky',  label:'ウイスキー 15ml', emoji:'🥃', sub:'37度 / 15ml',        alc:15*0.37*0.8,  kcal:33},
+  ],
+  out:[
+    {id:'draft',    label:'生ビール ジョッキ',   emoji:'🍻', sub:'5% / 500ml',      alc:500*0.05*0.8, kcal:215},
+    {id:'highball', label:'ハイボール ジョッキ', emoji:'🥤', sub:'7% / 500ml',      alc:500*0.07*0.8, kcal:145},
+    {id:'chuhai',   label:'チューハイ',          emoji:'🍋', sub:'3% / 350ml',      alc:350*0.03*0.8, kcal:105},
+    {id:'cocktail', label:'カクテル',            emoji:'🍸', sub:'5% / 200ml',      alc:200*0.05*0.8, kcal:120},
+    {id:'mizuwari', label:'謎の水割り',          emoji:'🍹', sub:'7% / 200ml',      alc:200*0.07*0.8, kcal:140},
+  ]
+};
+const ALL_DRINKS = [...DRINKS.home, ...DRINKS.out];
+
+// ===== DAY KEY (5:00〜翌4:59) =====
+function getDayKey(date){
+  const d = date ? new Date(date) : new Date();
+  if(d.getHours() < 5) d.setDate(d.getDate()-1);
+  return d.toISOString().slice(0,10);
+}
+function getTodayKey(){ return getDayKey(); }
+
+// ===== STORAGE =====
+function loadCounts(){
+  try{ return JSON.parse(localStorage.getItem('dlog_counts'))||{}; }catch(e){ return {}; }
+}
+function saveCounts(c){ localStorage.setItem('dlog_counts', JSON.stringify(c)); }
+function loadHistory(){
+  try{ return JSON.parse(localStorage.getItem('dlog_history'))||{}; }catch(e){ return {}; }
+}
+function saveHistory(h){ localStorage.setItem('dlog_history', JSON.stringify(h)); }
+// timeline logs: { [dayKey]: [{id, time:'HH:MM', label, emoji, alc, kcal}] }
+function loadLogs(){
+  try{ return JSON.parse(localStorage.getItem('dlog_logs'))||{}; }catch(e){ return {}; }
+}
+function saveLogs(l){ localStorage.setItem('dlog_logs', JSON.stringify(l)); }
+
+// ===== STATE =====
+let counts = loadCounts();
+ALL_DRINKS.forEach(d=>{ if(counts[d.id]==null) counts[d.id]=0; });
+
+// ===== AUTO RESET =====
+function checkAutoReset(){
+  const todayKey = getTodayKey();
+  const lastDay = localStorage.getItem('dlog_lastday')||'';
+  if(lastDay && lastDay !== todayKey){
+    archiveDay(lastDay);
+    resetAllCounts();
+  }
+  localStorage.setItem('dlog_lastday', todayKey);
+}
+
+function archiveDay(dayKey){
+  const totalAlc = ALL_DRINKS.reduce((s,d)=>s+d.alc*(counts[d.id]||0),0);
+  if(totalAlc > 0){
+    const history = loadHistory();
+    const snap = {};
+    ALL_DRINKS.forEach(d=>{ snap[d.id]=counts[d.id]||0; });
+    history[dayKey] = snap;
+    saveHistory(history);
+  }
+}
+
+function resetAllCounts(){
+  ALL_DRINKS.forEach(d=>{ counts[d.id]=0; });
+  saveCounts(counts);
+}
+
+function saveSnapshot(){
+  const todayKey = getTodayKey();
+  const totalAlc = ALL_DRINKS.reduce((s,d)=>s+d.alc*(counts[d.id]||0),0);
+  if(totalAlc > 0){
+    const history = loadHistory();
+    const snap = {};
+    ALL_DRINKS.forEach(d=>{ snap[d.id]=counts[d.id]||0; });
+    history[todayKey] = snap;
+    saveHistory(history);
+  }
+}
+
+// ===== CLOCK =====
+let lastDayKey = getTodayKey();
+let lastMinute = -1;
+function updateClock(){
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const ss = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clock-time').textContent = hh+':'+mm+':'+ss;
+  const dow = ['日','月','火','水','木','金','土'][now.getDay()];
+  document.getElementById('clock-date').textContent =
+    now.getFullYear()+'/'+String(now.getMonth()+1).padStart(2,'0')+'/'+String(now.getDate()).padStart(2,'0')+'（'+dow+'）';
+
+  const curMin = now.getHours()*60+now.getMinutes();
+  if(curMin !== lastMinute){
+    lastMinute = curMin;
+    const newDayKey = getTodayKey();
+    if(newDayKey !== lastDayKey){
+      lastDayKey = newDayKey;
+      checkAutoReset();
+      updateTop();
+      const cur = document.querySelector('.screen:not(.hidden)');
+      if(cur && (cur.id==='screen-home'||cur.id==='screen-out')){
+        renderDetail(cur.id==='screen-home'?'home':'out');
+      }
+    }
+  }
+}
+
+// ===== SCREEN NAV =====
+let currentScreen = 'top';
+function showScreen(name){
+  if(currentScreen==='home'||currentScreen==='out'){
+    saveCounts(counts);
+    saveSnapshot();
+  }
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById('screen-'+name).classList.remove('hidden');
+  currentScreen = name;
+  if(name==='home'||name==='out') renderDetail(name);
+  if(name==='history') renderHistory();
+  if(name==='stats') renderStats();
+  updateTop();
+}
+
+// ===== RENDER DETAIL =====
+function renderDetail(type){
+  const drinks = DRINKS[type];
+  const body = document.getElementById('body-'+type);
+  let html = '';
+  drinks.forEach(d=>{
+    const cnt = counts[d.id]||0;
+    html += `<div class="drink-card">
+      <div class="card-top">
+        <span class="d-emoji">${d.emoji}</span>
+        <div><div class="d-name">${d.label}</div><div class="d-sub">${d.sub}</div></div>
+      </div>
+      <div class="card-bottom">
+        <div class="counter">
+          <button class="cnt-btn minus" id="minus-${d.id}" onclick="adjust('${d.id}','${type}',-1)"${cnt===0?' disabled':''}>−</button>
+          <span class="cnt-num ${cnt>0?'active':'zero'}" id="num-${d.id}">${cnt}</span>
+          <button class="cnt-btn plus" onclick="adjust('${d.id}','${type}',1)">＋</button>
+        </div>
+        <div class="card-stats${cnt>0?' show':''}" id="stats-${d.id}">
+          <div class="alc">🧪 ${(d.alc*cnt).toFixed(1)}g</div>
+          <div class="cal">🔥 ${(d.kcal*cnt).toFixed(0)}kcal</div>
+        </div>
+      </div>
+    </div>`;
+  });
+  html += renderSummaryHTML(type);
+  html += `<button class="reset-btn" onclick="resetType('${type}')">このカテゴリをリセット</button>`;
+  html += `<p class="note">純アルコール量 = 容量(ml) × 度数 × 0.8（比重）<br>厚労省の1日適量目安: 純アルコール20g／毎朝5:00に自動リセット</p>`;
+  body.innerHTML = html;
+}
+
+function renderSummaryHTML(type){
+  const drinks = DRINKS[type];
+  const totalAlc = drinks.reduce((s,d)=>s+d.alc*(counts[d.id]||0),0);
+  const totalKcal = drinks.reduce((s,d)=>s+d.kcal*(counts[d.id]||0),0);
+  const hasData = totalAlc > 0;
+  return `<div class="summary${hasData?' has-data':''}">
+    <div class="sum-label">TOTAL</div>
+    <div class="sum-values">
+      <div class="sum-item alc"><div class="sv">${totalAlc.toFixed(1)}<span class="su">g</span></div><div class="sd">純アルコール</div></div>
+      <div class="sum-item cal"><div class="sv">${totalKcal.toFixed(0)}<span class="su">kcal</span></div><div class="sd">カロリー</div></div>
+      ${hasData?`<div class="sum-item cups"><div class="sv">${(totalAlc/20).toFixed(1)}<span class="su">杯分</span></div><div class="sd">適量換算</div></div>`:''}
+    </div>
+  </div>`;
+}
+
+// ===== ADJUST =====
+function adjust(id, type, delta){
+  const prev = counts[id]||0;
+  counts[id] = Math.max(0, prev + delta);
+  saveCounts(counts);
+
+  // タイムラインログ記録（＋のときのみ）
+  if(delta > 0){
+    const drink = ALL_DRINKS.find(d=>d.id===id);
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2,'0');
+    const mm = String(now.getMinutes()).padStart(2,'0');
+    const dayKey = getTodayKey();
+    const logs = loadLogs();
+    if(!logs[dayKey]) logs[dayKey]=[];
+    logs[dayKey].push({id, time:hh+':'+mm, label:drink.label, emoji:drink.emoji, alc:drink.alc, kcal:drink.kcal});
+    saveLogs(logs);
+  }
+
+  const drink = ALL_DRINKS.find(d=>d.id===id);
+  const cnt = counts[id];
+  document.getElementById('num-'+id).textContent = cnt;
+  document.getElementById('num-'+id).className = 'cnt-num '+(cnt>0?'active':'zero');
+  document.getElementById('minus-'+id).disabled = (cnt===0);
+  const st = document.getElementById('stats-'+id);
+  st.className = 'card-stats'+(cnt>0?' show':'');
+  st.innerHTML = `<div class="alc">🧪 ${(drink.alc*cnt).toFixed(1)}g</div><div class="cal">🔥 ${(drink.kcal*cnt).toFixed(0)}kcal</div>`;
+  const body = document.getElementById('body-'+type);
+  const old = body.querySelector('.summary');
+  if(old){ const tmp=document.createElement('div'); tmp.innerHTML=renderSummaryHTML(type); old.replaceWith(tmp.firstChild); }
+  saveSnapshot();
+  updateTop();
+}
+
+function resetType(type){
+  DRINKS[type].forEach(d=>{ counts[d.id]=0; });
+  saveCounts(counts);
+  saveSnapshot();
+  renderDetail(type);
+  updateTop();
+}
+
+// ===== UPDATE TOP =====
+function updateTop(){
+  const homeAlc = DRINKS.home.reduce((s,d)=>s+d.alc*(counts[d.id]||0),0);
+  const outAlc  = DRINKS.out.reduce((s,d)=>s+d.alc*(counts[d.id]||0),0);
+  const homeKcal= DRINKS.home.reduce((s,d)=>s+d.kcal*(counts[d.id]||0),0);
+  const outKcal = DRINKS.out.reduce((s,d)=>s+d.kcal*(counts[d.id]||0),0);
+  const totalAlc = homeAlc+outAlc;
+  const totalKcal= homeKcal+outKcal;
+  const bh=document.getElementById('badge-home');
+  const bo=document.getElementById('badge-out');
+  if(homeAlc>0){bh.style.display='inline-block';bh.textContent=homeAlc.toFixed(1)+'g';}else{bh.style.display='none';}
+  if(outAlc>0){bo.style.display='inline-block';bo.textContent=outAlc.toFixed(1)+'g';}else{bo.style.display='none';}
+  const tt=document.getElementById('top-total');
+  if(totalAlc>0){
+    tt.style.display='block';
+    document.getElementById('top-total-value').textContent=totalAlc.toFixed(1)+'g　／　'+totalKcal.toFixed(0)+'kcal';
+  }else{ tt.style.display='none'; }
+}
+
+// ===== HISTORY =====
+let histCalYear, histCalMonth, histSelectedDay;
+function renderHistory(){
+  const now = new Date();
+  if(!histCalYear){ histCalYear=now.getFullYear(); histCalMonth=now.getMonth(); }
+  if(!histSelectedDay){ histSelectedDay=getTodayKey(); }
+
+  const history = loadHistory();
+  const todayKey = getTodayKey();
+  // マージ：今日のライブデータも含める
+  const merged = {...history};
+  const todayAlc = ALL_DRINKS.reduce((s,d)=>s+d.alc*(counts[d.id]||0),0);
+  if(todayAlc>0){
+    const snap={};ALL_DRINKS.forEach(d=>{snap[d.id]=counts[d.id]||0;});
+    merged[todayKey]=snap;
+  }
+
+  const body = document.getElementById('hist-body');
+  body.innerHTML = renderCalendarHTML(histCalYear,histCalMonth,merged,histSelectedDay,todayKey)
+                 + renderDayDetailHTML(histSelectedDay,merged,todayKey);
+}
+
+function renderCalendarHTML(year,month,history,selectedDay,todayKey){
+  const mNames=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  const firstDay = new Date(year,month,1).getDay();
+  const daysInMonth = new Date(year,month+1,0).getDate();
+  let cells = '';
+  ['日','月','火','水','木','金','土'].forEach(d=>{ cells+=`<div class="cal-dow">${d}</div>`; });
+  for(let i=0;i<firstDay;i++) cells+=`<div class="cal-cell empty"></div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const key=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const snap=history[key];
+    let cls='cal-cell';
+    let dot='';
+    if(snap){
+      const alc=ALL_DRINKS.reduce((s,dr)=>s+dr.alc*(snap[dr.id]||0),0);
+      cls+=' has-data';
+      dot=`<span class="cal-dot ${alc<20?'low':alc<40?'mid':'high'}"></span>`;
+    }
+    if(key===todayKey) cls+=' today';
+    if(key===selectedDay) cls+=' selected';
+    cells+=`<div class="${cls}" onclick="selectDay('${key}')">${d}${dot}</div>`;
+  }
+  return `<div class="cal-card">
+    <div class="cal-nav">
+      <button class="cal-nav-btn" onclick="calMove(-1)">‹ 前月</button>
+      <span class="cal-month">${year}年 ${mNames[month]}</span>
+      <button class="cal-nav-btn" onclick="calMove(1)">次月 ›</button>
+    </div>
+    <div class="cal-grid">${cells}</div>
+    <div style="margin-top:10px;display:flex;gap:12px;font-size:10px;color:var(--muted);">
+      <span><span style="color:var(--green)">●</span> 〜20g</span>
+      <span><span style="color:var(--gold)">●</span> 20〜40g</span>
+      <span><span style="color:var(--red)">●</span> 40g〜</span>
+    </div>
+  </div>`;
+}
+
+function renderDayDetailHTML(dayKey, history, todayKey){
+  const snap = history[dayKey];
+  const [y,m,d] = dayKey.split('-');
+  const dow = ['日','月','火','水','木','金','土'][new Date(dayKey+'T12:00:00').getDay()];
+  const isToday = dayKey===todayKey;
+  const title = `${y}年${parseInt(m)}月${parseInt(d)}日（${dow}）${isToday?' — 本日':''}`;
+
+  if(!snap){
+    return `<div class="day-detail">
+      <div class="day-detail-title">${title}</div>
+      <div class="day-detail-empty">記録なし</div>
+    </div>`;
+  }
+
+  const totalAlc = ALL_DRINKS.reduce((s,d)=>s+d.alc*(snap[d.id]||0),0);
+  const totalKcal = ALL_DRINKS.reduce((s,d)=>s+d.kcal*(snap[d.id]||0),0);
+
+  // タイムライン
+  const logs = loadLogs();
+  const dayLogs = logs[dayKey]||[];
+
+  let timelineHTML = '';
+  if(dayLogs.length > 0){
+    timelineHTML = '<div class="timeline">';
+    dayLogs.forEach(log=>{
+      timelineHTML += `<div class="tl-item">
+        <div class="tl-time">${log.time}</div>
+        <div class="tl-content">
+          <div class="tl-name">${log.emoji} ${log.label}</div>
+          <div class="tl-stats">🧪 ${log.alc.toFixed(1)}g　🔥 ${log.kcal}kcal</div>
+        </div>
+      </div>`;
+    });
+    timelineHTML += '</div>';
+  } else {
+    // ログがない場合は合計のみ表示
+    let rows='';
+    ALL_DRINKS.forEach(d=>{
+      const cnt=snap[d.id]||0;
+      if(cnt===0) return;
+      rows+=`<div class="tl-item">
+        <div class="tl-time" style="color:var(--muted)">×${cnt}</div>
+        <div class="tl-content">
+          <div class="tl-name">${d.emoji} ${d.label}</div>
+          <div class="tl-stats">🧪 ${(d.alc*cnt).toFixed(1)}g　🔥 ${(d.kcal*cnt).toFixed(0)}kcal</div>
+        </div>
+      </div>`;
+    });
+    timelineHTML = '<div class="timeline">'+rows+'</div>';
+  }
+
+  return `<div class="day-detail">
+    <div class="day-detail-title">${title}</div>
+    ${timelineHTML}
+    <div class="day-total-row">
+      <div class="dtr alc"><div class="dtr-val">${totalAlc.toFixed(1)}<span style="font-size:11px">g</span></div><div class="dtr-desc">純アルコール</div></div>
+      <div class="dtr cal"><div class="dtr-val">${totalKcal.toFixed(0)}<span style="font-size:11px">kcal</span></div><div class="dtr-desc">カロリー</div></div>
+      <div class="dtr" style=""><div class="dtr-val" style="color:var(--blue);font-family:var(--mono)">${(totalAlc/20).toFixed(1)}<span style="font-size:11px">杯分</span></div><div class="dtr-desc">適量換算</div></div>
+    </div>
+  </div>`;
+}
+
+function selectDay(key){
+  histSelectedDay = key;
+  renderHistory();
+}
+function calMove(dir){
+  histCalMonth += dir;
+  if(histCalMonth<0){histCalMonth=11;histCalYear--;}
+  if(histCalMonth>11){histCalMonth=0;histCalYear++;}
+  renderHistory();
+}
+
+// ===== STATS =====
+function renderStats(){
+  const history = loadHistory();
+  const todayKey = getTodayKey();
+  const merged = {...history};
+  const todayAlc = ALL_DRINKS.reduce((s,d)=>s+d.alc*(counts[d.id]||0),0);
+  if(todayAlc>0){ const snap={};ALL_DRINKS.forEach(d=>{snap[d.id]=counts[d.id]||0;});merged[todayKey]=snap; }
+
+  const days=[];
+  for(let i=6;i>=0;i--){
+    const d=new Date(); if(new Date().getHours()<5) d.setDate(d.getDate()-1);
+    d.setDate(d.getDate()-i);
+    const key=getDayKey(d);
+    const snap=merged[key];
+    const alc=snap?ALL_DRINKS.reduce((s,dr)=>s+dr.alc*(snap[dr.id]||0),0):0;
+    const kcal=snap?ALL_DRINKS.reduce((s,dr)=>s+dr.kcal*(snap[dr.id]||0),0):0;
+    const dow=['日','月','火','水','木','金','土'][d.getDay()];
+    days.push({key,alc,kcal,label:dow});
+  }
+
+  const totalAlc7=days.reduce((s,d)=>s+d.alc,0);
+  const totalKcal7=days.reduce((s,d)=>s+d.kcal,0);
+  const avgAlc=totalAlc7/7;
+  const avgKcal=totalKcal7/7;
+  const maxAlc=Math.max(...days.map(d=>d.alc),1);
+
+  let bars='';
+  days.forEach(d=>{
+    const pct=d.alc>0?(d.alc/maxAlc*100):4;
+    const lvl=d.alc===0?'none':d.alc<20?'low':d.alc<40?'mid':'high';
+    bars+=`<div class="bar-wrap">
+      <div class="bar ${lvl}" style="height:${pct}%"></div>
+      <div class="bar-lbl">${d.label}</div>
+    </div>`;
+  });
+
+  document.getElementById('stats-body').innerHTML=`
+    <div class="week-card">
+      <div class="week-title">直近7日間の合計</div>
+      <div class="week-values">
+        <div class="wv alc"><div class="wv-val">${totalAlc7.toFixed(1)}<span class="wv-unit">g</span></div><div class="wv-desc">純アルコール</div></div>
+        <div class="wv cal"><div class="wv-val">${totalKcal7.toFixed(0)}<span class="wv-unit">kcal</span></div><div class="wv-desc">カロリー</div></div>
+      </div>
+    </div>
+    <div class="week-card" style="background:linear-gradient(135deg,rgba(96,168,216,0.1),rgba(88,200,120,0.07));border-color:rgba(96,168,216,0.2);">
+      <div class="week-title">1日平均（7日間）</div>
+      <div class="week-values">
+        <div class="wv alc"><div class="wv-val">${avgAlc.toFixed(1)}<span class="wv-unit">g</span></div><div class="wv-desc">純アルコール</div></div>
+        <div class="wv cal"><div class="wv-val">${avgKcal.toFixed(0)}<span class="wv-unit">kcal</span></div><div class="wv-desc">カロリー</div></div>
+        <div class="wv"><div class="wv-val" style="color:var(--blue);font-family:var(--mono);font-size:22px">${(avgAlc/20).toFixed(1)}<span class="wv-unit">杯/日</span></div><div class="wv-desc">適量換算</div></div>
+      </div>
+    </div>
+    <div class="day-detail">
+      <div class="bar-chart-title">過去7日間の飲酒量</div>
+      <div class="bars">${bars}</div>
+      <div style="margin-top:10px;display:flex;gap:12px;font-size:10px;color:var(--muted);">
+        <span><span style="color:var(--green)">●</span> 〜20g</span>
+        <span><span style="color:var(--gold)">●</span> 20〜40g</span>
+        <span><span style="color:var(--red)">●</span> 40g〜</span>
+      </div>
+    </div>
+    <p class="note">5:00〜翌4:59を1日として集計しています</p>
+    <div style="height:20px"></div>
+  `;
+}
+
+// ===== PWA MANIFEST =====
+const mblob=new Blob([JSON.stringify({
+  name:'飲酒ログ',short_name:'飲酒ログ',start_url:'.',display:'standalone',
+  background_color:'#080c10',theme_color:'#080c10',orientation:'portrait',
+  icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23080c10'/%3E%3Ctext x='96' y='130' font-size='110' text-anchor='middle'%3E🍶%3C/text%3E%3C/svg%3E",sizes:'192x192',type:'image/svg+xml'}]
+})],{type:'application/json'});
+const ml=document.createElement('link');ml.rel='manifest';ml.href=URL.createObjectURL(mblob);document.head.appendChild(ml);
+
+// ===== INIT =====
+checkAutoReset();
+updateTop();
+updateClock();
+setInterval(updateClock,1000);
+</script>
+</body>
+</html>
